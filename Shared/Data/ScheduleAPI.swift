@@ -100,7 +100,7 @@ struct ScheduleAPI: Sendable {
         } catch let error as URLError {
             switch error.code {
             case .notConnectedToInternet, .networkConnectionLost,
-                 .cannotFindHost, .cannotConnectToHost, .dnsFailure:
+                 .cannotFindHost, .cannotConnectToHost:
                 throw ScheduleAPIError.offline
             case .timedOut:
                 throw ScheduleAPIError.offline
