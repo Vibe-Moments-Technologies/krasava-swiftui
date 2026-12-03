@@ -81,10 +81,13 @@ struct EmptyScheduleView: View {
 struct ScheduleScreen: View {
     @Environment(ScheduleStore.self) private var store
     @Environment(Preferences.self) private var preferences
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showSearch = false
     @State private var showSettings = false
     @State private var showChanges = false
+    /// Для морфинга стеклянных форм кнопок в шапке.
+    @Namespace private var glassNamespace
 
     var body: some View {
         @Bindable var store = store
@@ -112,7 +115,9 @@ struct ScheduleScreen: View {
             // Системный фон на всю площадь, включая зону домашнего индикатора:
             // без него внизу оставалась чёрная полоса окна.
             .background(Color(uiColor: .systemBackground).ignoresSafeArea())
-            .animation(.snappy(duration: 0.25), value: preferences.calendarCollapsed)
+            // Reduce Motion: свёртывание календаря — движение, и должно
+            // выключаться по системной настройке.
+            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: preferences.calendarCollapsed)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSearch) {
                 SearchSheet { target in
@@ -149,20 +154,29 @@ struct ScheduleScreen: View {
                 if !store.pendingChanges.isEmpty {
                     glassButton(
                         systemImage: "arrow.triangle.2.circlepath",
+                        label: "changes.title",
                         count: store.pendingChanges.count
                     ) {
                         showChanges = true
                     }
+                    .glassEffectID("changes-button", in: glassNamespace)
+                    .glassEffectTransition(.materialize)
                 }
 
-                glassButton(systemImage: "arrow.clockwise", rotates: store.isLoading) {
+                glassButton(
+                    systemImage: "arrow.clockwise",
+                    label: "schedule.refresh",
+                    rotates: store.isLoading && !reduceMotion
+                ) {
                     Task { await store.refresh() }
                 }
                 .disabled(store.isLoading)
+                .glassEffectID("refresh-button", in: glassNamespace)
 
-                glassButton(systemImage: "slider.horizontal.3") {
+                glassButton(systemImage: "slider.horizontal.3", label: "settings.title") {
                     showSettings = true
                 }
+                .glassEffectID("settings-button", in: glassNamespace)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -208,6 +222,7 @@ struct ScheduleScreen: View {
 
     private func glassButton(
         systemImage: String,
+        label: LocalizedStringKey,
         count: Int? = nil,
         rotates: Bool = false,
         action: @escaping () -> Void
@@ -217,6 +232,11 @@ struct ScheduleScreen: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 15, weight: .semibold))
                     .frame(width: 34, height: 34)
+                    .symbolEffect(.rotate, isActive: rotates)
+                    .symbolEffectsRemoved(reduceMotion)
+                    // Декоративный символ: подпись даём через accessibilityLabel,
+                    // иначе VoiceOver читает имя SF Symbol.
+                    .accessibilityHidden(true)
 
                 if let count, count > 0 {
                     Text("\(count)")
@@ -226,10 +246,14 @@ struct ScheduleScreen: View {
                         .frame(minWidth: 14, minHeight: 14)
                         .background(Color.accentColor, in: .capsule)
                         .offset(x: 3, y: -3)
+                        .accessibilityHidden(true)
                 }
             }
             .glassEffect(.regular.interactive(), in: .circle)
         }
+        // Явная подпись: по одним иконкам VoiceOver и Voice Control не знают,
+        // что делает кнопка.
+        .accessibilityLabel(label)
         .buttonStyle(.plain)
     }
 }

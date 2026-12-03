@@ -97,10 +97,20 @@ struct ScheduleAPI: Sendable {
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
-        } catch let error as URLError where error.code == .notConnectedToInternet {
-            throw ScheduleAPIError.offline
-        } catch let error as URLError where error.code == .timedOut {
-            throw ScheduleAPIError.offline
+        } catch let error as URLError {
+            switch error.code {
+            case .notConnectedToInternet, .networkConnectionLost,
+                 .cannotFindHost, .cannotConnectToHost, .dnsFailure:
+                throw ScheduleAPIError.offline
+            case .timedOut:
+                throw ScheduleAPIError.offline
+            case .cancelled:
+                // Отмена — нормальная часть жизненного цикла (.task(id:) в поиске),
+                // не ошибка и не повод писать сообщение пользователю.
+                throw CancellationError()
+            default:
+                throw ScheduleAPIError.malformedResponse
+            }
         }
 
         guard let http = response as? HTTPURLResponse else {

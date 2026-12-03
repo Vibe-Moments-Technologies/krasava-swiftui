@@ -33,8 +33,26 @@ struct LessonCard: View {
                 LessonProgressBar(start: lesson.start, end: lesson.end)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 2)
+                    .accessibilityHidden(true)
             }
         }
+        // Одна пара — один доступный элемент. Цвет бейджа не должен быть
+        // единственным способом узнать тип: тип озвучивается текстом.
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts = [
+            Labels.bell(lesson.bell),
+            "\(lesson.start.description) – \(lesson.end.description)",
+            lesson.subject,
+            type.displayName,
+        ]
+        if let teacher = lesson.teachers.first { parts.append(teacher) }
+        parts.append(lesson.isRemote ? String(localized: "lesson.remote") : lesson.physicalRooms.joined(separator: ", "))
+        if !notePreview.isEmpty { parts.append(notePreview) }
+        return parts.joined(separator: ", ")
     }
 
     private var header: some View {

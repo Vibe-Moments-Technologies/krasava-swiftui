@@ -15,8 +15,13 @@ struct WeekStrip: View {
     let onSelect: (DayKey) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var anchorMonday: DayKey?
     @State private var page = 1
+
+    /// Размеры, которые должны расти вместе с текстом по Dynamic Type.
+    @ScaledMetric(relativeTo: .caption) private var dayCircle: CGFloat = 28
+    @ScaledMetric(relativeTo: .caption) private var dotSize: CGFloat = 4.5
 
     private var today: DayKey { ScheduleClock.today() }
     private var selectedMonday: DayKey { selectedDay.mondayOfWeek() }
@@ -38,7 +43,7 @@ struct WeekStrip: View {
 
     private var header: some View {
         HStack(spacing: 4) {
-            arrowButton(systemImage: "chevron.left") { shift(weeks: -1) }
+            arrowButton(systemImage: "chevron.left", label: "a11y.previousWeek") { shift(weeks: -1) }
 
             Spacer(minLength: 0)
 
@@ -64,14 +69,18 @@ struct WeekStrip: View {
                     .buttonStyle(.glass)
             }
 
-            arrowButton(systemImage: "chevron.right") { shift(weeks: 1) }
+            arrowButton(systemImage: "chevron.right", label: "a11y.nextWeek") { shift(weeks: 1) }
         }
     }
 
     /// Стрелки намеренно лёгкие: в шапке календаря уже есть стеклянная
     /// подложка, и тяжёлые стеклянные кнопки внутри неё читались как
     /// отдельные панели, перегружая верх экрана.
-    private func arrowButton(systemImage: String, action: @escaping () -> Void) -> some View {
+    private func arrowButton(
+        systemImage: String,
+        label: LocalizedStringKey,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
@@ -79,6 +88,7 @@ struct WeekStrip: View {
                 .frame(width: 32, height: 32)
                 .contentShape(.rect)
         }
+        .accessibilityLabel(label)
         .buttonStyle(.plain)
     }
 
@@ -147,13 +157,13 @@ struct WeekStrip: View {
         } label: {
             VStack(spacing: 3) {
                 Text(weekdayName(day))
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(isSelected || isToday ? Color.accentColor : .secondary)
 
                 Text("\(day.day)")
-                    .font(.system(size: 15, weight: isSelected || isToday ? .bold : .semibold))
+                    .font(.subheadline.weight(isSelected || isToday ? .bold : .semibold))
                     .foregroundStyle(dayNumberColor(isSelected: isSelected, isToday: isToday))
-                    .frame(width: 28, height: 28)
+                    .frame(width: dayCircle, height: dayCircle)
                     .background {
                         if isSelected {
                             Circle().fill(Color.accentColor)
@@ -171,6 +181,20 @@ struct WeekStrip: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // Одна ячейка дня — один доступный элемент. Без этого VoiceOver
+        // проходит по каждому кружку-точке отдельно, и на неделе получается
+        // десятки бессмысленных остановок.
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityLabel(for: day))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func accessibilityLabel(for day: DayKey) -> String {
+        guard let date = day.date() else { return "\(day.day)" }
+        let full = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let count = dayTypes[day]?.count ?? 0
+        let lessons = String(localized: "a11y.lessons.count")
+        return "\(full), \(String(format: lessons, count))"
     }
 
     /// Цвет числа в выбранном дне.
@@ -193,6 +217,9 @@ struct WeekStrip: View {
             if !firstRow.isEmpty { dotRow(firstRow) }
             if !secondRow.isEmpty { dotRow(secondRow) }
         }
+        // Точки — декоративная кодировка типов; число занятий озвучивает
+        // ячейка дня через accessibilityLabel.
+        .accessibilityHidden(true)
     }
 
     private func dotRow(_ types: [LessonType]) -> some View {
@@ -200,7 +227,7 @@ struct WeekStrip: View {
             ForEach(Array(types.enumerated()), id: \.offset) { _, type in
                 Circle()
                     .fill(TypePalette.color(for: type, overrides: overrides, scheme: colorScheme))
-                    .frame(width: 4.5, height: 4.5)
+                    .frame(width: dotSize, height: dotSize)
             }
         }
     }

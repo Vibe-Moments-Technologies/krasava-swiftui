@@ -181,6 +181,10 @@ final class ScheduleStore {
             }
 
             publishDownstream()
+        } catch is CancellationError {
+            // Задача отменена (смена расписания, уход экрана) — это не сбой
+            // загрузки и не должно вызывать сообщение об ошибке.
+            return
         } catch {
             let message = (error as? LocalizedError)?.errorDescription
                 ?? error.localizedDescription

@@ -466,6 +466,8 @@ struct AboutView: View {
                     .scaledToFit()
                     .frame(width: 84, height: 84)
                     .clipShape(.rect(cornerRadius: 19, style: .continuous))
+                    // Иконка рядом с названием приложения — декорация.
+                    .accessibilityHidden(true)
 
                 Text("app.title")
                     .font(.title3.weight(.bold))
@@ -514,6 +516,8 @@ struct AboutView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
+                // Одна иконка без подписи не доступна VoiceOver/Voice Control.
+                .accessibilityLabel("about.team.github")
                 .buttonStyle(.plain)
             }
         } header: {

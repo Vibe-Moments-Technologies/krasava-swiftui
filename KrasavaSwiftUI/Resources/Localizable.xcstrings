@@ -193,6 +193,40 @@
         }
       }
     },
+    "about.team.github": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "GitHub автора" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Author's GitHub" } }
+      }
+    },
+    "a11y.nextWeek": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Следующая неделя" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Next week" } }
+      }
+    },
+    "a11y.previousWeek": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Предыдущая неделя" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Previous week" } }
+      }
+    },
+    "a11y.lessons.count": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld пар"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld classes"
+          }
+        }
+      }
+    },
     "app.title": {
       "localizations": {
         "ru": {
