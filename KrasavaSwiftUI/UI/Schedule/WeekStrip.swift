@@ -13,12 +13,16 @@ struct WeekStrip: View {
     let overrides: UserOverrides
     let twoWeeks: Bool
     let onSelect: (DayKey) -> Void
+    /// Открыть полноценный календарь месяца по нажатию на заголовок.
+    let onOpenMonth: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var anchorMonday: DayKey?
     @State private var page = 1
+    /// Свайп календаря уже изменил день — не отвечаем на него анимацией.
+    @State private var isInternalChange = false
     @State private var recenterTask: Task<Void, Never>?
 
     /// Размеры, которые должны расти вместе с текстом по Dynamic Type.
@@ -49,19 +53,27 @@ struct WeekStrip: View {
 
             Spacer(minLength: 0)
 
-            // Месяц и номер недели в одной строке: две строки делали
-            // мини-календарь заметно выше без новой информации.
-            HStack(spacing: 6) {
-                Text(monthTitle)
-                    .font(.subheadline.weight(.semibold))
-                Text("·")
-                    .foregroundStyle(.tertiary)
-                Text(verbatim: Labels.week(weekNumber))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            // Заголовок — кнопка: по нажатию открывается календарь месяца.
+            // Раньше клик по «Ноябрь 2026 · Неделя 14» ничего не делал.
+            Button(action: onOpenMonth) {
+                HStack(spacing: 6) {
+                    Text(monthTitle)
+                        .font(.subheadline.weight(.semibold))
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text(verbatim: Labels.week(weekNumber))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "calendar")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .contentShape(.rect)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .buttonStyle(.plain)
+            .accessibilityLabel("a11y.openMonth")
 
             Spacer(minLength: 0)
 
@@ -113,11 +125,13 @@ struct WeekStrip: View {
             anchorMonday = selectedMonday
         }
         .onChange(of: page) { oldPage, newPage in
-            guard newPage != 1 else { return }
+            guard newPage != 1, !isInternalChange else { return }
+            isInternalChange = true
             scheduleRecenter(step: (newPage > oldPage ? 1 : -1) * 7)
         }
         .onChange(of: selectedMonday) { oldMonday, newMonday in
-            guard newMonday != anchorMonday else { return }
+            // Только внешний выбор (тап по дню/месяцу или свайп ленты).
+            guard !isInternalChange, newMonday != anchorMonday else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
                 page = newMonday > oldMonday ? 2 : 0
             }
@@ -149,6 +163,7 @@ struct WeekStrip: View {
                 // Свайп меняет неделю, но сохраняет день недели.
                 onSelect(newMonday.adding(days: selectedDay.isoWeekday() - 1))
                 page = 1
+                isInternalChange = false
             }
             recenterTask = nil
         }

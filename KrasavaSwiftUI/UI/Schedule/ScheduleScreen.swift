@@ -86,6 +86,7 @@ struct ScheduleScreen: View {
     @State private var showSearch = false
     @State private var showSettings = false
     @State private var showChanges = false
+    @State private var showMonth = false
     /// Для морфинга стеклянных форм кнопок в шапке.
     @Namespace private var glassNamespace
 
@@ -103,14 +104,17 @@ struct ScheduleScreen: View {
                         dayTypes: store.dayTypes,
                         overrides: store.overrides,
                         twoWeeks: preferences.calendarTwoWeeks,
-                        onSelect: { store.selectedDay = $0 }
+                        onSelect: { store.selectedDay = $0 },
+                        onOpenMonth: { showMonth = true }
                     )
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
-                DayPager(selectedDay: $store.selectedDay)
+                DayPager(selectedDay: store.selectedDay) { day in
+                    store.selectedDay = day
+                }
             }
             // Системный фон на всю площадь, включая зону домашнего индикатора:
             // без него внизу оставалась чёрная полоса окна.
@@ -132,6 +136,15 @@ struct ScheduleScreen: View {
                 ChangesSheet(changes: store.pendingChanges) {
                     store.dismissChanges()
                     showChanges = false
+                }
+            }
+            .sheet(isPresented: $showMonth) {
+                MonthCalendarSheet(
+                    selectedDay: store.selectedDay,
+                    dayTypes: store.dayTypes,
+                    overrides: store.overrides
+                ) { day in
+                    store.selectedDay = day
                 }
             }
             .navigationDestination(for: Lesson.self) { lesson in
@@ -265,16 +278,22 @@ struct ScheduleScreen: View {
 /// выбранного дня: прошлая, текущая и следующая. После свайпа центральная
 /// страница пересобирается, поэтому память не растёт с числом дней.
 struct DayPager: View {
-    @Binding var selectedDay: DayKey
+    let selectedDay: DayKey
+    /// Единственная точка записи — стор. Пейджер не меняет день «сам для себя»,
+    /// иначе два пейджера (лента и календарь) начинают перебивать друг друга.
+    let onSelect: (DayKey) -> Void
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var anchorDay: DayKey
     @State private var page = 1
-    /// Отложенный возврат в центр после завершения свайпа.
+    /// Свайп уже записал новый день в стор — не дёргаем анимацию в ответ.
+    @State private var isInternalChange = false
     @State private var recenterTask: Task<Void, Never>?
 
-    init(selectedDay: Binding<DayKey>) {
-        _selectedDay = selectedDay
-        _anchorDay = State(initialValue: selectedDay.wrappedValue)
+    init(selectedDay: DayKey, onSelect: @escaping (DayKey) -> Void) {
+        self.selectedDay = selectedDay
+        self.onSelect = onSelect
+        _anchorDay = State(initialValue: selectedDay)
     }
 
     var body: some View {
@@ -285,15 +304,17 @@ struct DayPager: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .onChange(of: page) { oldPage, newPage in
-            guard newPage != 1 else { return }
-            // Даём системному пейджеру завершить плавный свайп до конца.
-            // Раньше страница и контент менялись в один кадр — отсюда рывок.
-            scheduleRecenter(step: newPage > oldPage ? 1 : -1)
+            guard newPage != 1, !isInternalChange else { return }
+            let step = newPage > oldPage ? 1 : -1
+            // Сразу сообщаем наружу выбранный день: календарь в шапке
+            // синхронизируется с лентой без дополнительных посредников.
+            isInternalChange = true
+            onSelect(anchorDay.adding(days: step))
+            scheduleRecenter(step: step)
         }
         .onChange(of: selectedDay) { oldDay, newDay in
-            // Выбор даты в календаре тоже должен перестроить ленту — но через
-            // такую же плавную анимацию, как и свайп.
-            guard newDay != anchorDay else { return }
+            // Реакция только на внешний выбор (тап по календарю/месяцу).
+            guard !isInternalChange, newDay != anchorDay else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
                 page = newDay > oldDay ? 2 : 0
             }
@@ -307,14 +328,12 @@ struct DayPager: View {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 320))
             guard !Task.isCancelled else { return }
 
-            // Переставляем страницы без анимации — пользователь уже видит
-            // нужный день, и этот «шов» не должен быть заметен.
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 anchorDay = anchorDay.adding(days: step)
-                selectedDay = anchorDay
                 page = 1
+                isInternalChange = false
             }
             recenterTask = nil
         }

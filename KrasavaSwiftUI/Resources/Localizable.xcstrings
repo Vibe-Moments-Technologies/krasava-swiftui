@@ -199,6 +199,30 @@
         "en": { "stringUnit": { "state": "translated", "value": "Author's GitHub" } }
       }
     },
+    "a11y.openMonth": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Открыть календарь месяца" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Open month calendar" } }
+      }
+    },
+    "a11y.previousMonth": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Предыдущий месяц" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Previous month" } }
+      }
+    },
+    "a11y.nextMonth": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Следующий месяц" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Next month" } }
+      }
+    },
+    "calendar.month.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Календарь" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Calendar" } }
+      }
+    },
     "a11y.nextWeek": {
       "localizations": {
         "ru": { "stringUnit": { "state": "translated", "value": "Следующая неделя" } },

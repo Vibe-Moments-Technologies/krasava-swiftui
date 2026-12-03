@@ -81,6 +81,24 @@ struct DayKey: Hashable, Codable, Comparable, Sendable, CustomStringConvertible 
         adding(days: -(isoWeekday(calendar: calendar) - 1), calendar: calendar)
     }
 
+    /// Первое число месяца, в котором находится дата.
+    var startOfMonth: DayKey {
+        DayKey(year: year, month: month, day: 1)
+    }
+
+    /// Число дней в месяце по григорианскому календарю.
+    var daysInMonth: Int {
+        Calendar(identifier: .gregorian).range(of: .day, in: .month, for: date() ?? Date())?.count ?? 30
+    }
+
+    /// Сдвиг на N месяцев с сохранением дня, аккуратно обрезая его под конец месяца.
+    func adding(months: Int) -> DayKey {
+        guard let date = date(),
+              let shifted = Calendar(identifier: .gregorian)
+                .date(byAdding: .month, value: months, to: date) else { return self }
+        return DayKey(shifted)
+    }
+
     /// Число дней от `self` до `other` (положительное, если `other` позже).
     func days(until other: DayKey, calendar: Calendar = ScheduleClock.calendar) -> Int {
         guard let from = date(calendar: calendar), let to = other.date(calendar: calendar) else {
