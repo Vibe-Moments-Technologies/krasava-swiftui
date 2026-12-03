@@ -16,8 +16,10 @@ struct WeekStrip: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var anchorMonday: DayKey?
     @State private var page = 1
+    @State private var recenterTask: Task<Void, Never>?
 
     /// Размеры, которые должны расти вместе с текстом по Dynamic Type.
     @ScaledMetric(relativeTo: .caption) private var dayCircle: CGFloat = 28
@@ -105,23 +107,22 @@ struct WeekStrip: View {
             weekPage(startingAt: anchor.adding(days: 7)).tag(2)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .frame(height: twoWeeks ? 124 : 62)
+        // При крупном тексте строка дней становится выше — даём ей место.
+        .frame(height: (twoWeeks ? 124 : 62) + (dynamicTypeSize.isAccessibilitySize ? 24 : 0))
         .onAppear {
             anchorMonday = selectedMonday
         }
-        .onChange(of: page) { _, newPage in
+        .onChange(of: page) { oldPage, newPage in
             guard newPage != 1 else { return }
-            let newMonday = anchor.adding(days: newPage == 0 ? -7 : 7)
-            anchorMonday = newMonday
-            // Свайп меняет неделю, но не день внутри неё.
-            onSelect(newMonday.adding(days: selectedDay.isoWeekday() - 1))
-            recenter()
+            scheduleRecenter(step: (newPage > oldPage ? 1 : -1) * 7)
         }
-        .onChange(of: selectedMonday) { _, newMonday in
+        .onChange(of: selectedMonday) { oldMonday, newMonday in
             guard newMonday != anchorMonday else { return }
-            anchorMonday = newMonday
-            recenter()
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+                page = newMonday > oldMonday ? 2 : 0
+            }
         }
+        .onDisappear { recenterTask?.cancel() }
     }
 
     private func weekPage(startingAt monday: DayKey) -> some View {
@@ -133,9 +134,23 @@ struct WeekStrip: View {
         }
     }
 
-    private func recenter() {
-        withTransaction(Transaction(animation: nil)) {
-            page = 1
+    private func scheduleRecenter(step: Int) {
+        recenterTask?.cancel()
+        recenterTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 320))
+            guard !Task.isCancelled else { return }
+
+            let oldAnchor = anchorMonday ?? selectedMonday
+            let newMonday = oldAnchor.adding(days: step)
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                anchorMonday = newMonday
+                // Свайп меняет неделю, но сохраняет день недели.
+                onSelect(newMonday.adding(days: selectedDay.isoWeekday() - 1))
+                page = 1
+            }
+            recenterTask = nil
         }
     }
 
@@ -259,6 +274,10 @@ struct WeekStrip: View {
     }
 
     private func shift(weeks: Int) {
-        onSelect(selectedDay.adding(days: weeks * 7))
+        // Через ту же анимацию страницы, что и у свайпа: стрелки больше не
+        // дёргают календарь мгновенно.
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+            page = weeks < 0 ? 0 : 2
+        }
     }
 }

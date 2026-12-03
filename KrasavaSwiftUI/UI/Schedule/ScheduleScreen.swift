@@ -266,8 +266,11 @@ struct ScheduleScreen: View {
 /// страница пересобирается, поэтому память не растёт с числом дней.
 struct DayPager: View {
     @Binding var selectedDay: DayKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var anchorDay: DayKey
     @State private var page = 1
+    /// Отложенный возврат в центр после завершения свайпа.
+    @State private var recenterTask: Task<Void, Never>?
 
     init(selectedDay: Binding<DayKey>) {
         _selectedDay = selectedDay
@@ -281,26 +284,39 @@ struct DayPager: View {
             DayPage(day: anchorDay.adding(days: 1)).tag(2)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .onChange(of: page) { _, newPage in
+        .onChange(of: page) { oldPage, newPage in
             guard newPage != 1 else { return }
-            let newDay = anchorDay.adding(days: newPage == 0 ? -1 : 1)
-            anchorDay = newDay
-            selectedDay = newDay
-            recenter()
+            // Даём системному пейджеру завершить плавный свайп до конца.
+            // Раньше страница и контент менялись в один кадр — отсюда рывок.
+            scheduleRecenter(step: newPage > oldPage ? 1 : -1)
         }
-        .onChange(of: selectedDay) { _, newDay in
-            // Выбор даты в календаре тоже должен перестроить ленту.
+        .onChange(of: selectedDay) { oldDay, newDay in
+            // Выбор даты в календаре тоже должен перестроить ленту — но через
+            // такую же плавную анимацию, как и свайп.
             guard newDay != anchorDay else { return }
-            anchorDay = newDay
-            recenter()
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+                page = newDay > oldDay ? 2 : 0
+            }
         }
+        .onDisappear { recenterTask?.cancel() }
     }
 
-    private func recenter() {
-        // Без отключения анимации пейджер сначала показывает старую центральную
-        // страницу и на кадр «дёргает» ленту после свайпа.
-        withTransaction(Transaction(animation: nil)) {
-            page = 1
+    private func scheduleRecenter(step: Int) {
+        recenterTask?.cancel()
+        recenterTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 320))
+            guard !Task.isCancelled else { return }
+
+            // Переставляем страницы без анимации — пользователь уже видит
+            // нужный день, и этот «шов» не должен быть заметен.
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                anchorDay = anchorDay.adding(days: step)
+                selectedDay = anchorDay
+                page = 1
+            }
+            recenterTask = nil
         }
     }
 }
