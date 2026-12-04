@@ -19,13 +19,13 @@ struct LessonCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             header
             subject
             details
             if !notePreview.isEmpty { note }
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         // На grouped-фоне страницы карточка обязана отличаться по цвету, иначе
         // в светлой теме белое сливается с белым и границ карточки не видно.
@@ -33,11 +33,13 @@ struct LessonCard: View {
         .overlay(alignment: .bottom) {
             if isToday, preferences.showLessonProgress {
                 LessonProgressBar(start: lesson.start, end: lesson.end)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 3)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 5)
                     .accessibilityHidden(true)
             }
         }
+        // Полоска прогресса не должна вылезать за скругление карточки.
+        .clipShape(.rect(cornerRadius: 16))
         // Одна пара — один доступный элемент. Цвет бейджа не должен быть
         // единственным способом узнать тип: тип озвучивается текстом.
         .accessibilityElement(children: .combine)
@@ -157,13 +159,15 @@ struct LessonProgressBar: View {
             if let progress = TimeProgress.fractionNow(start: start, end: end, date: context.date) {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary)
+                        // Трек бледный, но заметный: на белой карточке
+                        // .quaternary полностью исчезал.
+                        Capsule().fill(Color.primary.opacity(0.08))
                         Capsule()
                             .fill(Color.accentColor)
-                            .frame(width: geometry.size.width * progress)
+                            .frame(width: max(geometry.size.width * progress, 3))
                     }
                 }
-                .frame(height: 2.5)
+                .frame(height: 3)
                 .padding(.top, 4)
             }
         }

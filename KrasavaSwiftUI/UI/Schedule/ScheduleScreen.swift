@@ -351,8 +351,8 @@ struct DayPage: View {
     @Environment(\.colorScheme) private var colorScheme
 
     /// Ширина колонки времени и отступ до карточек.
-    static let gutterWidth: CGFloat = 46
-    static let gutterSpacing: CGFloat = 10
+    static let gutterWidth: CGFloat = 52
+    static let gutterSpacing: CGFloat = 12
     static var contentInset: CGFloat { gutterWidth + gutterSpacing }
 
     var body: some View {
@@ -375,6 +375,8 @@ struct DayPage: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 6) {
+                        dayHeader(slots: slots)
+
                         ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                             if index > 0 {
                                 let previous = slots[index - 1]
@@ -434,6 +436,35 @@ struct DayPage: View {
         }
     }
 
+    /// Заголовок дня над таймлайном: без него непонятно, какой день открыт,
+    /// если календарь свёрнут или проскроллен.
+    private func dayHeader(slots: [DaySlot]) -> some View {
+        let lessonCount = slots.reduce(0) { $0 + $1.lessons.count }
+        let title: String = {
+            guard let date = day.date() else { return day.description }
+            let weekday = date.formatted(.dateTime.weekday(.wide))
+            let dayMonth = date.formatted(.dateTime.day().month(.wide))
+            if day == ScheduleClock.today() {
+                return "\(String(localized: "common.today")), \(weekday), \(dayMonth)"
+            }
+            return "\(weekday), \(dayMonth)"
+        }()
+
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Text(verbatim: String(
+                format: String(localized: "a11y.lessons.count"),
+                lessonCount
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.leading, Self.contentInset)
+        .padding(.bottom, 4)
+    }
 }
 
 /// Колонка времени слева от карточки.
@@ -443,24 +474,24 @@ struct TimeGutter: View {
     let accent: Color
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 1) {
+        VStack(alignment: .trailing, spacing: 0) {
             Text(verbatim: start.description)
-                .font(.footnote.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
             Text(verbatim: end.description)
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .monospacedDigit()
         .frame(width: DayPage.gutterWidth, alignment: .trailing)
-        .padding(.top, 14)
-        .overlay(alignment: .trailing) {
-            // Точка на «позвоночнике»: отмечает начало пары.
+        .padding(.top, 11)
+        .overlay(alignment: .topTrailing) {
+            // Точка на «позвоночнике»: отмечает начало пары и красится в цвет
+            // её типа, поэтому день читается даже без текста.
             Circle()
                 .fill(accent)
-                .frame(width: 7, height: 7)
-                .offset(x: 3.5)
-                .padding(.top, 18)
+                .frame(width: 8, height: 8)
+                .offset(x: DayPage.gutterSpacing / 2 + 2, y: 13)
         }
         .accessibilityHidden(true)
     }

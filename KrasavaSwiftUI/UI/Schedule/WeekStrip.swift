@@ -64,8 +64,10 @@ struct WeekStrip: View {
                     Text(verbatim: Labels.week(weekNumber))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Image(systemName: "calendar")
-                        .font(.caption2)
+                    // Шеврон вместо иконки календаря: он читается как
+                    // «здесь можно раскрыть», а не как украшение.
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.tertiary)
                 }
                 .lineLimit(1)
