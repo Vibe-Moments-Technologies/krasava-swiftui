@@ -483,6 +483,8 @@ struct TimeGutter: View {
                 .foregroundStyle(.secondary)
         }
         .monospacedDigit()
+        // Отступ справа: без него точка начала пары касалась последней цифры.
+        .padding(.trailing, 8)
         .frame(width: DayPage.gutterWidth, alignment: .trailing)
         .padding(.top, 11)
         .overlay(alignment: .topTrailing) {
@@ -490,8 +492,8 @@ struct TimeGutter: View {
             // её типа, поэтому день читается даже без текста.
             Circle()
                 .fill(accent)
-                .frame(width: 8, height: 8)
-                .offset(x: DayPage.gutterSpacing / 2 + 2, y: 13)
+                .frame(width: 7, height: 7)
+                .offset(x: DayPage.gutterSpacing / 2 + 5, y: 13)
         }
         .accessibilityHidden(true)
     }

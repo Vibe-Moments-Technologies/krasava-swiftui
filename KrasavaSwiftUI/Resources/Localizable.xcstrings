@@ -240,13 +240,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld пар"
+            "value": "Пар: %lld"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld classes"
+            "value": "Classes: %lld"
           }
         }
       }

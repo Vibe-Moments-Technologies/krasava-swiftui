@@ -24,22 +24,19 @@ struct LessonCard: View {
             subject
             details
             if !notePreview.isEmpty { note }
+            if isToday, preferences.showLessonProgress {
+                // Прогресс — часть содержимого карточки, а не линия поверх её
+                // нижней границы: раньше читался как случайное подчёркивание.
+                LessonProgressBar(start: lesson.start, end: lesson.end)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         // На grouped-фоне страницы карточка обязана отличаться по цвету, иначе
         // в светлой теме белое сливается с белым и границ карточки не видно.
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
-        .overlay(alignment: .bottom) {
-            if isToday, preferences.showLessonProgress {
-                LessonProgressBar(start: lesson.start, end: lesson.end)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 5)
-                    .accessibilityHidden(true)
-            }
-        }
-        // Полоска прогресса не должна вылезать за скругление карточки.
-        .clipShape(.rect(cornerRadius: 16))
         // Одна пара — один доступный элемент. Цвет бейджа не должен быть
         // единственным способом узнать тип: тип озвучивается текстом.
         .accessibilityElement(children: .combine)
