@@ -116,9 +116,9 @@ struct ScheduleScreen: View {
                     store.selectedDay = day
                 }
             }
-            // Системный фон на всю площадь, включая зону домашнего индикатора:
-            // без него внизу оставалась чёрная полоса окна.
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            // Grouped-фон, а не обычный: белые карточки на нём читаются как
+            // карточки. На systemBackground они сливались с фоном.
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
             // Reduce Motion: свёртывание календаря — движение, и должно
             // выключаться по системной настройке.
             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: preferences.calendarCollapsed)
@@ -340,13 +340,24 @@ struct DayPager: View {
     }
 }
 
-/// Один день: карточки пар и разделители перемен.
+/// Один день: таймлайн с временем слева и карточками справа.
+///
+/// Время вынесено в отдельную колонку: оно одинаково для всех пар и не должно
+/// повторяться внутри каждой карточки. Колонка плюс вертикальная линия дают
+/// расписанию читаемый «позвоночник», по которому глаз скользит сверху вниз.
 struct DayPage: View {
     let day: DayKey
     @Environment(ScheduleStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Ширина колонки времени и отступ до карточек.
+    static let gutterWidth: CGFloat = 46
+    static let gutterSpacing: CGFloat = 10
+    static var contentInset: CGFloat { gutterWidth + gutterSpacing }
 
     var body: some View {
         let slots = store.slots(on: day)
+        let isToday = day == ScheduleClock.today()
 
         Group {
             if slots.allSatisfy({ !$0.isActive }) {
@@ -354,14 +365,16 @@ struct DayPage: View {
                     Label {
                         Text("day.empty.title")
                     } icon: {
-                        Text("🎉").font(.largeTitle)
+                        Image(systemName: "sun.max")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
                     }
                 } description: {
                     Text("day.empty.description")
                 }
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 6) {
                         ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                             if index > 0 {
                                 let previous = slots[index - 1]
@@ -371,39 +384,95 @@ struct DayPage: View {
                                         minutes: minutes,
                                         start: previous.end,
                                         end: slot.start,
-                                        isToday: day == ScheduleClock.today()
+                                        isToday: isToday
                                     )
                                 }
                             }
                             switch slot {
                             case .active(_, _, _, let lessons):
                                 ForEach(lessons) { lesson in
+                                    let type = store.overrides.effectiveType(for: lesson)
                                     NavigationLink(value: lesson) {
-                                        LessonCard(
-                                            lesson: lesson,
-                                            type: store.overrides.effectiveType(for: lesson),
-                                            notePreview: store.text(forLesson: lesson),
-                                            isToday: day == ScheduleClock.today()
-                                        )
+                                        HStack(alignment: .top, spacing: Self.gutterSpacing) {
+                                            TimeGutter(
+                                                start: lesson.start,
+                                                end: lesson.end,
+                                                accent: TypePalette.color(
+                                                    for: type,
+                                                    overrides: store.overrides,
+                                                    scheme: colorScheme
+                                                )
+                                            )
+                                            LessonCard(
+                                                lesson: lesson,
+                                                type: type,
+                                                notePreview: store.text(forLesson: lesson),
+                                                isToday: isToday
+                                            )
+                                        }
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(LessonCardButtonStyle())
                                 }
                             case .empty(let bell, let start, let end):
-                                EmptySlotCard(
-                                    bell: bell,
-                                    start: start,
-                                    end: end,
-                                    isToday: day == ScheduleClock.today()
-                                )
+                                HStack(alignment: .top, spacing: Self.gutterSpacing) {
+                                    TimeGutter(start: start, end: end, accent: .secondary)
+                                    EmptySlotCard(
+                                        bell: bell,
+                                        start: start,
+                                        end: end,
+                                        isToday: isToday
+                                    )
+                                }
                             }
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
                 }
             }
         }
+    }
+
+}
+
+/// Колонка времени слева от карточки.
+struct TimeGutter: View {
+    let start: TimeOfDay
+    let end: TimeOfDay
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(verbatim: start.description)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text(verbatim: end.description)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .monospacedDigit()
+        .frame(width: DayPage.gutterWidth, alignment: .trailing)
+        .padding(.top, 14)
+        .overlay(alignment: .trailing) {
+            // Точка на «позвоночнике»: отмечает начало пары.
+            Circle()
+                .fill(accent)
+                .frame(width: 7, height: 7)
+                .offset(x: 3.5)
+                .padding(.top, 18)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Нажатие на карточку: мягкое уменьшение вместо подсветки текста.
+struct LessonCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
     }
 }
 
@@ -416,13 +485,10 @@ struct BreakRow: View {
     @Environment(Preferences.self) private var preferences
 
     private var label: some View {
-        HStack(spacing: 6) {
-            Text("•••")
-            Text(verbatim: Labels.breakDuration(minutes))
-            Text("•••")
-        }
-        .font(.caption)
-        .frame(maxWidth: .infinity)
+        Text(verbatim: Labels.breakDuration(minutes))
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+            .fixedSize()
     }
 
     var body: some View {
@@ -431,26 +497,36 @@ struct BreakRow: View {
                 ? TimeProgress.fractionNow(start: start, end: end, date: context.date)
                 : nil
 
-            ZStack(alignment: .leading) {
-                label.foregroundStyle(.tertiary)
-
-                if let progress {
-                    // Закрашиваем сам текст слева направо, как в оригинале.
-                    // Отдельная тонкая линия рядом с подписью почти не читалась
-                    // и визуально не показывала, сколько перемены прошло.
+            HStack(spacing: 8) {
+                hairline
+                ZStack {
                     label
-                        .foregroundStyle(Color.accentColor)
-                        .mask {
-                            GeometryReader { geometry in
-                                Rectangle()
-                                    .frame(width: geometry.size.width * progress)
-                                    .frame(maxHeight: .infinity, alignment: .leading)
+                    if let progress {
+                        // Закрашиваем сам текст слева направо: тонкая линия
+                        // рядом с подписью не показывала, сколько прошло.
+                        label
+                            .foregroundStyle(Color.accentColor)
+                            .mask(alignment: .leading) {
+                                GeometryReader { geometry in
+                                    Rectangle()
+                                        .frame(width: geometry.size.width * progress)
+                                }
                             }
-                        }
+                    }
                 }
+                hairline
             }
-            .padding(.vertical, 2)
+            // Перемена выровнена по карточкам, а не по всей ширине: так
+            // таймлайн слева остаётся непрерывным.
+            .padding(.leading, DayPage.contentInset)
+            .padding(.vertical, 6)
         }
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(.quaternary)
+            .frame(height: 1)
     }
 }
 
@@ -464,22 +540,22 @@ struct EmptySlotCard: View {
 
     var body: some View {
         HStack {
-            Text(verbatim: "\(Labels.bell(bell)) · \(start.description)–\(end.description)")
-                .font(.caption)
+            Text(verbatim: Labels.bell(bell))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            Spacer()
             Text("lesson.empty")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.tertiary)
+            Spacer()
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 14))
+        .padding(.vertical, 12)
+        .background(Color(uiColor: .tertiarySystemFill).opacity(0.45), in: .rect(cornerRadius: 16))
         .overlay(alignment: .bottom) {
             if isToday, preferences.showEmptyLessonProgress {
                 LessonProgressBar(start: start, end: end)
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, 3)
             }
         }
     }

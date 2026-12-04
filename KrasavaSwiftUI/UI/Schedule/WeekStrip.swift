@@ -77,11 +77,17 @@ struct WeekStrip: View {
 
             Spacer(minLength: 0)
 
-            if !isCurrentWeek {
-                Button("common.today") { onSelect(today) }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.glass)
-            }
+            // Место под «Сегодня» зарезервировано всегда: раньше кнопка
+            // появлялась и исчезала, из-за чего заголовок дёргался в сторону
+            // при каждом перелистывании недели.
+            Button("common.today") { onSelect(today) }
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.glass)
+                .frame(width: 70)
+                .opacity(isCurrentWeek ? 0 : 1)
+                .disabled(isCurrentWeek)
+                .accessibilityHidden(isCurrentWeek)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isCurrentWeek)
 
             arrowButton(systemImage: "chevron.right", label: "a11y.nextWeek") { shift(weeks: 1) }
         }

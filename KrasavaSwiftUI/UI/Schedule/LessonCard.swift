@@ -27,12 +27,14 @@ struct LessonCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+        // На grouped-фоне страницы карточка обязана отличаться по цвету, иначе
+        // в светлой теме белое сливается с белым и границ карточки не видно.
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
         .overlay(alignment: .bottom) {
             if isToday, preferences.showLessonProgress {
                 LessonProgressBar(start: lesson.start, end: lesson.end)
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, 3)
                     .accessibilityHidden(true)
             }
         }
@@ -63,11 +65,6 @@ struct LessonCard: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(accent.opacity(0.14), in: .rect(cornerRadius: 7))
-
-            Text(verbatim: "\(lesson.start.description)–\(lesson.end.description)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
 
             Spacer(minLength: 0)
 
