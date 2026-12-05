@@ -83,7 +83,7 @@ KrasavaSwiftUI/       Приложение: экраны, дизайн-сист�
 KrasavaWidget/        Расширение виджетов
 KrasavaSwiftUITests/  Тесты домена
 Support/              Info.plist и entitlements (вне synchronized-групп)
-tools/                versioning.py — единственный источник версий
+tools/                versioning.py — версии, apps_feed.py — источник GBox
 ```
 
 `Shared` подключён к обоим таргетам через `PBXFileSystemSynchronizedRootGroup`:
@@ -119,6 +119,29 @@ tools/                versioning.py — единственный источни�
 Сборки выходят без подписи: IPA нужно переподписать любым инструментом
 (AltStore, GBox, Feather, ESign, Sideloadly). App Group уже заявлена в
 entitlements, поэтому виджет продолжит работать после переподписи.
+
+## Установка через GBox / AltStore
+
+Единый источник (AltStore-совместимый формат):
+
+```
+https://raw.githubusercontent.com/Vibe-Moments-Technologies/krasava-swiftui/gh-pages/apps.json
+```
+
+В источнике только реально опубликованные сборки — по одной актуальной на
+канал:
+
+| Запись | Канал | Откуда |
+|---|---|---|
+| Krasava SwiftUI | stable | тег `v*` без суффикса |
+| Krasava SwiftUI (RC) | rc | тег `v*-rc.N` |
+| Krasava SwiftUI (Beta) | beta | тег `v*-beta.N` |
+| Krasava SwiftUI (Dev) | preview | rolling-сборка из `main` |
+
+Правила: новая сборка того же канала заменяет предыдущую; если файл сборки
+перестал отдаваться из релизов, запись из источника исчезает. Источник
+обновляется только после успешной публикации релиза, поэтому ссылка никогда
+не ведёт на несуществующий файл.
 
 ## Лицензия
 

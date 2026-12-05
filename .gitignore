@@ -54,6 +54,7 @@ Package.resolved
 # ─────────────────────────────────────────────────────────────
 dist/
 dist_version/
+dist_source/
 Payload/
 *.apps.json
 *.version.json

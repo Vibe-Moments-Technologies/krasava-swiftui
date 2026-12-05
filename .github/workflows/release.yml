@@ -185,3 +185,19 @@ jobs:
             ARGS+=(--latest)
           fi
           gh release create "$TAG" dist/*.ipa "${ARGS[@]}"
+
+      # Источник GBox/AltStore обновляется только ПОСЛЕ публикации релиза:
+      # в фид попадает лишь то, что реально можно скачать.
+      - name: 🧩 Update GBox source
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
+        run: python3 tools/apps_feed.py --channel "$CHANNEL" --version "$VERSION" --out-dir dist_source
+
+      - name: 🚀 Deploy GBox source to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist_source
+          publish_branch: gh-pages
+          keep_files: true
