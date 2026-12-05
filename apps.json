@@ -7,10 +7,10 @@
       "name": "Krasava SwiftUI (Dev)",
       "bundleIdentifier": "ru.vibemoments.krasavaswiftui",
       "developerName": "Vibe Moments Technologies",
-      "localizedDescription": "Расписание РТУ МИРЭА: лента дня, мини-календарь, заметки, напоминания и виджеты. Неофициальное приложение.\n\nКанал: preview\nСборка: 26.1.0-dev.18\nОбновлено: 2026-12-05 12:34 UTC",
+      "localizedDescription": "Расписание РТУ МИРЭА: лента дня, мини-календарь, заметки, напоминания и виджеты. Неофициальное приложение.\n\nКанал: preview\nСборка: 26.1.0-dev.19\nОбновлено: 2026-12-05 13:08 UTC",
       "iconURL": "https://raw.githubusercontent.com/Vibe-Moments-Technologies/krasava-swiftui/main/KrasavaSwiftUI/Resources/Assets.xcassets/BrandIcon.imageset/BrandIcon-1024.png",
-      "version": "26.1.0-dev.18",
-      "versionDate": "2026-12-05T12:34:35.251535+00:00",
+      "version": "26.1.0-dev.19",
+      "versionDate": "2026-12-05T13:08:36.118278+00:00",
       "downloadURL": "https://github.com/Vibe-Moments-Technologies/krasava-swiftui/releases/download/preview/KrasavaSwiftUI-preview.ipa",
       "tintColor": "2E666D",
       "channel": "preview"
